@@ -27,7 +27,9 @@ Use these terms in the same way in all code, comments, and messages to the user.
 | Term | Meaning |
 |---|---|
 | Canvas | The SVG area where the user draws. |
-| Shape | A rectangle, a circle, or a diamond on the canvas. |
+| Shape | A rectangle, a circle, a diamond, a text box, or a picture on the canvas. |
+| Text box | A shape of type `text`: multiline text, top-left aligned, no fill or border unless a fill is chosen. |
+| Picture | A shape of type `image`: an image stored in the file as a data URL. |
 | Line | A free straight line with two end points. It is not tied to a shape. It can have an arrow. |
 | Freehand drawing | A free line that the user draws with the mouse. It has many points. |
 | Tool | A mode of the canvas: `select`, `connect`, `line`, or `draw`. |
@@ -61,6 +63,8 @@ All deliverables are in `/mnt/user-data/outputs/`.
 | `discussion-studio-icon-512.png` | The icon as a 512 pixel PNG image with a transparent background. |
 | `discussion-studio-icon.ico` | The icon as a multi-size ICO file (16, 24, 32, 48, 64, 128, 256 pixels). |
 | `discussion-studio-technical-documentation.md` | This document. |
+| `howto.html` | The interactive tutorial: twelve lessons on a practice canvas (its own small copy of the canvas, not the application), including text boxes and pictures. |
+| `index.html` | The landing page. |
 
 ### 3.2 Persistence of files
 
@@ -137,11 +141,12 @@ All data is in three reactive arrays: `shapes`, `connections`, and `lines`. Note
 | Field | Type | Description |
 |---|---|---|
 | `id` | string | `shape_1`, `shape_2`, and so on. |
-| `type` | string | `rectangle`, `circle`, `diamond`, or `group`. |
+| `type` | string | `rectangle`, `circle`, `diamond`, `text`, `image`, or `group`. |
 | `x`, `y` | number | Top-left position in canvas units. |
 | `w`, `h` | number | Width and height. |
 | `label` | string | Text in the shape. |
-| `fill` | string | Fill color. |
+| `fill` | string | Fill color. A text box uses `none` for no fill (the default). |
+| `src` | string | Pictures only. A `data:image/png`, `data:image/jpeg`, or `data:image/gif` base64 data URL. Any other value (a web address, SVG, script) is never drawn or exported (`safeImageSrc`). |
 | `stroke` | string | Outline color. |
 | `note` | string | Note text. |
 | `noteOpen` | boolean | `true` when the note card is visible. |
@@ -226,9 +231,9 @@ The application does not save data to browser storage. See Section 13.
 
 ### 6.1 Toolbar actions
 
-The toolbar is in the top bar. It has these actions: add rectangle, add circle, add diamond, Connect (opens a menu of connection types: Arrow, Double arrow, One to many, Many to many; choosing one starts connect mode, and clicking Connect while connecting stops it), Auto-arrange, the connection style toggle (elbow or point), panel visibility, Developer API help, export JSON, export PowerPoint, export PNG, import JSON, and reset all data.
+The toolbar is in the top bar. Every button is an icon with no text; its `title` tooltip and `aria-label` give its name. It has these actions: add rectangle, add circle, add diamond, add text box (opens the multiline editor), insert picture (file picker), Connect (opens a menu of connection types: Arrow, Double arrow, One to many, Many to many; choosing one starts connect mode, and clicking Connect while connecting stops it), Auto-arrange, the connection style toggle (elbow or point), panel visibility, Developer API help, export JSON, export PowerPoint, export PNG, import JSON, and reset all data.
 
-The **Share** button starts or shows a live session (Section 10A). While a session is on, its label is **Live**, and a row of colored dots with initials before it shows the people in the session. A click on the dots or on **Live** opens the session dialog.
+The **Share** button starts or shows a live session (Section 10A). While a session is on, it shows a green dot (its tooltip says Live session), and a row of colored dots with initials before it shows the people in the session. A click on the dots or on the Share button opens the session dialog.
 
 The toolbar has two icon buttons for the drawing tools: Line and Draw. See Section 7A.
 
@@ -533,6 +538,8 @@ PowerPoint export and PNG export need at least one shape or line. If the canvas 
 The function `exportPPTX(name)` uses PptxGenJS.
 
 - Each shape becomes a native PowerPoint shape (rectangle, ellipse, or diamond) with a centered label.
+- A text box becomes a PowerPoint text box: left and top aligned, no outline, with its fill when it has one.
+- A picture becomes a PowerPoint picture (`slide.addImage` with the data URL without its `data:` prefix). A picture whose `src` fails `safeImageSrc` is left out.
 - Each connection becomes one or more PowerPoint lines with an arrowhead on the last line (and on the first line for a double arrow). The style (elbow or point) follows the current `edgeStyle`.
 - Each line becomes PowerPoint lines. See Section 7A.3.
 - The diagram is scaled to fit one slide.
@@ -549,7 +556,7 @@ The function `exportPNG(name)` makes one PNG image of the whole diagram.
 
 - It draws on a `<canvas>` from the data model. It does not use the SVG.
 - It uses `connRoute`, `connRoutePointToPoint`, `connMid`, and `arrowGeom`. The image matches the canvas.
-- It draws connections with arrowheads and labels, then shapes with centered wrapped labels, then lines and freehand drawings.
+- It draws connections with arrowheads and labels, then shapes with centered wrapped labels, then lines and freehand drawings. A text box is drawn with its text top-left aligned and wrapped, clipped to the box. A picture is drawn with `drawImage`; the function is `async` and decodes every picture first.
 - It draws each open note (`noteOpen`) last, with its dotted tether line. It uses `noteAnchor`, `notePos`, `NOTE_W`, and `NOTE_H`. The card shows the title and the note text. The text wraps and is clipped to the card. The bounding box includes the open notes.
 - It does not draw closed notes, ports, handles, or selection marks.
 - The constants are `PNG_PAD` (40 units of padding), `PNG_SCALE` (2), and `PNG_MAX_SIDE` (8000 pixels). The scale goes down when a side would be larger than the maximum.
@@ -629,10 +636,10 @@ When the canvas is already empty, the toolbar button does nothing.
 
 ### 10A.1 Use
 
-1. The host clicks **Share**, enters a name, and clicks **Start sharing**. The dialog shows the link `…/discussion-studio.html?room=<host peer id>`.
+1. The host clicks the Share button (the two-people icon), enters a name, and clicks **Start sharing**. The dialog shows the link `…/discussion-studio.html?room=<host peer id>`.
 2. A guest opens the link. The app shows the **Join a shared diagram** dialog. The guest enters a name and clicks **Join**.
 3. The guest receives the host's diagram in a tab named `Shared · <host tab name>`. If the guest's only tab is an unchanged `Untitled`, that tab is reused.
-4. The toolbar shows a dot with initials for each person and a **Live** button. A green dot marks the shared tab. Remote pointers show on the canvas with names.
+4. The toolbar shows a dot with initials for each person, and the Share button shows a green dot. A green dot marks the shared tab. Remote pointers show on the canvas with names.
 5. **Stop sharing** (host) or **Leave** (guest) ends it. Closing the shared tab also ends it. Each person keeps their copy.
 
 The name is saved in `localStorage` under `discussion-studio-name`.
@@ -657,7 +664,7 @@ The name is saved in `localStorage` under `discussion-studio-name`.
 
 | Call | Result |
 |---|---|
-| `addShape(type, opts?)` | Adds a shape. Returns the id. `opts`: `x, y, w, h, label, fill, stroke, note`. |
+| `addShape(type, opts?)` | Adds a shape. Returns the id. `type`: `rectangle`, `circle`, `diamond`, `text`, or `image`. `opts`: `x, y, w, h, label, fill, stroke, note`, and for `image` the required `src` (a PNG, JPEG, or GIF base64 data URL, at most 2,000,000 characters). |
 | `removeShape(id)` | Removes a shape and its connections. |
 | `addConnection(fromId, toId, label?, note?, fromPort?, toPort?)` | Adds a connection. Returns the id, or `null` if not allowed. |
 | `removeConnection(id)` | Removes a connection. |
@@ -717,7 +724,7 @@ The polyfill keeps only the annotations that it knows: `readOnlyHint`, `conseque
 | Tool | Calls | Notes |
 |---|---|---|
 | `get_diagram` | `describe()` | `readOnlyHint`, `untrustedContentHint`. |
-| `add_shape` | `addShape` | |
+| `add_shape` | `addShape` | `type` includes `text` and `image`; `src` for pictures. |
 | `connect_shapes` | `connect` | |
 | `set_connection_style` | `setConnectionStyle` | |
 | `set_note` | `setNote` | |
@@ -811,13 +818,14 @@ Do all of these tests. Do not trust the code by inspection alone.
 | Notes in PNG | Only open notes are exported. Long note text is clipped to the card. |
 | PNG fonts | IBM Plex Sans when the font is available. Otherwise Arial. |
 | Parallel connections | Identical connections are refused. A second connection with other ports is allowed. |
-| Shape types | Only `rectangle`, `circle`, and `diamond`. |
+| Shape types | `rectangle`, `circle`, `diamond`, `text` (text box), and `image` (picture). |
+| Pictures | Inserted from the Picture button, the system clipboard (`paste` event; only when nothing is copied in the canvas, because `Ctrl`/`Cmd`+`V` pastes the canvas clipboard first), or a file dropped on the canvas. Files over 10 MB (`IMAGE_MAX_FILE_MB`, checked before reading) or over 40 megapixels (`IMAGE_MAX_PIXELS`) are refused with a toast. Pictures are scaled to at most 1600 pixels on the long side and stored as at most 2,000,000 data-URL characters, about 1.5 MB (`IMAGE_MAX_BYTES`; JPEG quality is lowered step by step to fit); GIF, WebP, BMP, and SVG files are converted to PNG. They are kept in the file, so they make JSON exports and the refresh copy in `sessionStorage` larger; many large pictures can fill the browser's storage, and then a refresh cannot restore the latest changes (a toast says so). In a live session pictures are sent to everyone. |
 | Shape size | Minimum 40 × 30. There is no maximum. Labels wrap inside the shape, and a long label can overflow a small shape. |
 | Lines | Lines have no labels. Lines have notes. Auto-arrange does not move them. A freehand drawing in PowerPoint is a chain of straight lines and not one curve. |
 | Line tools and selection | While the Line or Draw tool is on, a press on a line starts a stroke. The user must press `Escape` to select a line. |
 | Note card over a line | An open note card can cover part of a line. The user can drag the card away. |
 | Multi-selection | The user can delete a multi-selection. The user cannot move it or change its style as a group. |
-| Top bar width | The top bar fits at 1280 pixels. On a narrower window it wraps to a second row. The Line and Draw buttons have icons only. |
+| Top bar width | Every toolbar button is an icon with no text; its tooltip (`title`) and `aria-label` name it. On a narrow window the top bar wraps to a second row. |
 | Undo | Not available. The reset warns that it cannot be undone. A delete of a multi-selection cannot be undone. |
 | Library size | Vue, PptxGenJS and PeerJS are about 720 KB of the file. |
 | Live sharing | Needs the host's tab to stay open. Needs the public PeerJS server and a direct WebRTC path (no TURN relay), so some locked-down networks cannot join. Anyone with the link can join; names are not verified. Items added at the same moment can stack in a different order on different screens. Links made from a `file://` page work only on that computer. |
@@ -855,3 +863,4 @@ Do all of these tests. Do not trust the code by inspection alone.
 | 25 | Added the agent API (`connect`, `setConnectionStyle`, `setNote`, `addHandwrittenShape`, `deleteItems`, `describe`), the **Allow delete?** dialog, and WebMCP tool registration. `addShape` now checks its input. |
 | 26 | Replaced elbow routing. All connections are routed together: shortest route for the given ports, around shapes, through gaps between shapes, without lying on top of other connections; connections into one port share a trunk. Added `DiagramAPI.getConnectionRoute`. |
 | 27 | Added copy and paste, groups, and the WebMCP tools `create_group`, `update_group`, `ungroup`, and `duplicate_items`. The **Allow delete?** dialog lists the shapes inside a deleted group. |
+| 28 | Added text boxes (`type: 'text'`, multiline editor, no fill by default) and pictures (`type: 'image'`, `src` data URL; insert from a file, the clipboard, or a drop; size limits; corner resize keeps proportions; PNG and PowerPoint export; sources checked by `safeImageSrc`, also for live sessions). Made every toolbar button icon-only. Added the tutorial lesson **Text boxes and pictures** to `howto.html`. |

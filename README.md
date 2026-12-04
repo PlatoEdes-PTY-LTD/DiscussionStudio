@@ -14,7 +14,10 @@ A conversation can move faster than a document or a traditional diagramming work
 
 ## Features
 
+- **Icon toolbar** — the header buttons are icons only; hover one to see its name.
 - **Shapes** — rectangles, circles, and diamonds. Click empty canvas to drop a rectangle.
+- **Text boxes** — click the **text box** icon to add one and type several lines (Enter starts a new line, `Ctrl`/`Cmd`+`Enter` saves). It has no fill or border unless you pick a fill. Double-click it to edit.
+- **Pictures** — click the **picture** icon to insert an image file, paste a picture you copied in another app, or drop an image file on the canvas. A picture is a shape: move, resize (corners keep its proportions; hold Shift to stretch), connect, group, copy, and add a note. Files up to 10 MB and 40 megapixels are accepted; large pictures are scaled down to 1600 pixels and compressed to at most about 1.5 MB. Pictures are saved inside the JSON file and appear in PNG and PowerPoint exports.
 - **Resizable shapes** — select a shape and drag a handle, or type an exact width and height. Circles become ellipses.
 - **Connections** — every shape has four connection points: `start` (left), `end` (right), `top`, and `bottom`. All 16 combinations work, and the panel shows the link type by its first letters: ES, EE, SS, SE, ST, TS, SB, BS, ET, TE, EB, BE, TT, TB, BT, BB.
 - **Connection types** — click Connect and pick one: an arrow at the target (the default), arrows at both ends (double arrow), a crow's foot at the target (one to many), or crow's feet at both ends (many to many). Change the type of a connection later in the side panel.
@@ -31,17 +34,20 @@ A conversation can move faster than a document or a traditional diagramming work
 - **Import / export** — save and load diagrams as JSON. Export to editable PowerPoint (`.pptx`). Export the whole diagram as a PNG picture, ready to paste into slides, chat, or documents.
 - **Multiple files** — import several JSON files at once. Each opens in its own tab. Switch between them and your changes stay in each one. A dot on a tab shows unexported changes.
 - **File names** — the tab shows the file name, and exports propose the same name. You can change it before saving, and in Chrome or Edge choose the folder too.
-- **Touch screens** — works on phones and tablets: drag with one finger, pinch with two to zoom, double-tap to rename. The **Select many** button (on touch devices) lets you tap items or drag a box to select several at once. On a narrow screen the toolbar shows icons only and the side panel opens over the canvas from the panel button.
-- **Live sharing** — click **Share**, enter your name, and send the link. Each person who opens it enters a name and edits the same diagram with you in real time. Everyone sees who is in the session and each other's pointers. The session lasts while your tab stays open. See [Live sharing](#live-sharing).
+- **Touch screens** — works on phones and tablets: drag with one finger, pinch with two to zoom, double-tap to rename. The **Select many** button (on touch devices) lets you tap items or drag a box to select several at once. On a narrow screen the side panel opens over the canvas from the panel button.
+- **Live sharing** — click the **share** icon (two people), enter your name, and send the link. Each person who opens it enters a name and edits the same diagram with you in real time. Everyone sees who is in the session and each other's pointers. The session lasts while your tab stays open. See [Live sharing](#live-sharing).
 - **Dark mode** — the moon / sun button in the toolbar switches between light and dark. The app follows your system setting until you choose, then remembers your choice. Exports keep light colors.
 - **Reset** — one button empties the canvas and returns the app to its starting state.
 - **Developer API** — every action is available from `window.DiagramAPI`.
-- **AI agents (WebMCP)** — an AI assistant in your browser can build the map with you: add shapes, connect them, choose elbow or straight connections, add notes, and draw handwritten circles, arrows and underlines. It must ask you before it deletes anything.
+- **Interactive tutorial** — [`howto.html`](howto.html) teaches the app in twelve short lessons on a practice canvas, including text boxes and pictures.
+- **AI agents (WebMCP)** — an AI assistant in your browser can build the map with you: add shapes, text boxes and pictures, connect them, choose elbow or straight connections, add notes, and draw handwritten circles, arrows and underlines. It must ask you before it deletes anything.
 
 ## Quick start
 
 1. Download `discussion-studio.html`.
 2. Open it in a modern browser (Chrome, Edge, Firefox, or Safari).
+
+New to the app? Open [`howto.html`](howto.html) for the interactive tutorial.
 
 That is all. The libraries are embedded, so the app works offline. (The page links Google Fonts for typography. Without a network, the browser uses a fallback font.)
 
@@ -49,7 +55,10 @@ That is all. The libraries are embedded, so the app works offline. (The page lin
 
 | Action | How |
 |---|---|
+| Find a toolbar button | The toolbar shows icons only. Hover over an icon (or long-press it on a touch screen) to see its name. |
 | Add a rectangle | Click empty canvas or use the toolbar. |
+| Add a text box | Click the **text box** icon, type, and press `Ctrl`/`Cmd`+`Enter` (Enter starts a new line). |
+| Insert a picture | Click the **picture** icon, paste a copied picture, or drop an image file on the canvas. Replace it from the side panel. |
 | Move a shape | Drag it on the canvas. |
 | Move a connection end | Select the connection, then drag the round handle at either end to another connection point. |
 | Connect shapes | Choose a connection type, then hover each shape and click one of the dots on its edges. |
@@ -59,7 +68,7 @@ That is all. The libraries are embedded, so the app works offline. (The page lin
 | Delete selection | Select an item and press `Delete` or `Backspace`. |
 | Pan / zoom | Drag empty canvas to pan; use the mouse wheel or zoom controls to zoom. |
 | Import diagrams | Use the upload control to select one or more JSON files. |
-| Share live | Click **Share**, enter your name, click **Start sharing**, and copy the link. |
+| Share live | Click the **share** icon (two people), enter your name, click **Start sharing**, and copy the link. |
 
 ## Developer API
 
@@ -90,6 +99,8 @@ const link = DiagramAPI.connect(idea, decision, { label: 'leads to', kind: 'arro
 DiagramAPI.setConnectionStyle('straight');          // or 'elbow'
 DiagramAPI.setNote(link, 'Agreed in the meeting', { open: true });
 DiagramAPI.addHandwrittenShape('circle', { x: 20, y: 20, w: 200, h: 120, stroke: '#D93A2B' });
+DiagramAPI.addShape('text', { label: 'First line\nSecond line', x: 40, y: 220 });
+DiagramAPI.addShape('image', { src: 'data:image/png;base64,...', x: 300, y: 220 });   // PNG, JPEG or GIF data URL
 await DiagramAPI.deleteItems([idea], { reason: 'duplicate' });   // asks you first
 ```
 
@@ -99,11 +110,11 @@ The API also supports reading and loading diagram state, managing shapes and con
 
 ## Live sharing
 
-1. Click **Share** in the toolbar, enter your name, and click **Start sharing**. You are the host.
+1. Click the **share** icon (two people) in the toolbar, enter your name, and click **Start sharing**. You are the host.
 2. Click **Copy** and send the link to the people you want to invite.
 3. Each person who opens the link enters a name and clicks **Join**. The diagram opens in a new tab named **Shared · …**.
 4. Everyone can add, move, edit, and delete items. Changes appear for everyone within a fraction of a second. The toolbar shows who is in the session, and the canvas shows each person's pointer with their name.
-5. To end the session, click **Live** and then **Stop sharing**. A guest clicks **Leave**. Everyone keeps their copy in the tab and can export it.
+5. To end the session, click the share icon (it shows a green dot while the session is live) and then **Stop sharing**. A guest clicks **Leave**. Everyone keeps their copy in the tab and can export it.
 
 Things to know:
 

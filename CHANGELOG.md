@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-04
+
+- Changed: the landing page (`index.html`) presents text boxes and pictures in its feature list and in a new spotlight, links to the twelve-lesson tutorial, and refers to toolbar icons. The README and technical documentation describe the new shape types, picture limits, icon-only toolbar and tutorial.
+- Changed: the tutorial (`howto.html`) has a new lesson, **Text boxes and pictures**, with a sample picture for people with no image file at hand. The practice canvas has the icon-only toolbar, text boxes and pictures, and the lessons refer to toolbar icons by what they show.
+- Changed: the header toolbar shows icons only, with no text. Hover a button to see its name. While a live session is on, the Share button shows a green dot.
+- Added: text boxes. Click the **text box** icon to add one and type several lines: Enter starts a new line, `Ctrl`/`Cmd`+`Enter` saves. A text box has no fill or border unless you pick a fill (the panel has a **No fill** swatch). Double-click it, or use the panel, to edit the text.
+- Added: pictures. Click the **picture** icon to insert an image file, paste a picture copied in another app, or drop an image file on the canvas. A picture is a shape: move, resize (corners keep the proportions; hold Shift to stretch), connect, group, copy and paste, and add a note. **Replace picture** in the panel swaps the image. Files up to 10 MB and 40 megapixels are accepted; large pictures are scaled down to 1600 pixels and compressed to at most about 1.5 MB, so files stay small. Pictures are saved inside the JSON file and appear in PNG and PowerPoint exports.
+- Added: `DiagramAPI.addShape` and the WebMCP tool `add_shape` accept `type: 'text'` and `type: 'image'` (with `src`, a PNG, JPEG or GIF data URL). Web addresses and other sources are refused, and pictures from files or live sessions with such a source are not shown.
+
 ## 2026-11-25
 
 - Added: refreshing the page keeps the open tabs, their drawings, and their zoom positions. They are held in the browser tab until you close it; export JSON to keep them longer.

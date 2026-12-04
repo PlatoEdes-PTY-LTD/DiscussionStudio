@@ -23,6 +23,7 @@ npm test
 | `routing.test.js` | Elbow routing: straight when aligned, shortest length, around shapes, through gaps, no overlap between unrelated connections, a shared trunk at a shared port, all port combinations, and speed (60 connections, 40 shapes). |
 | `reconnect.test.js` | Dragging the ends of a selected connection: to another port of the same shape, to another shape, refused drops, Escape, groups, zoom, and touch. |
 | `arrange.test.js` | The Auto-arrange dialog, both directions, and reconnecting edges. |
+| `media.test.js` | Text boxes (multiline editor, panel, no fill) and pictures (file picker, scaling, drop, paste, corner resize, connect, copy and paste, API checks, unsafe sources, PNG and PowerPoint exports). |
 | `refresh.test.js` | Open files, names, changed marks, and zoom survive a page refresh; damaged, blocked, or full storage. |
 | `run.js` | The local server and runner. |
 

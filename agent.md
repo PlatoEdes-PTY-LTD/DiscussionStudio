@@ -16,7 +16,7 @@ Each tool returns `{ content: [{ type: "text", text: "<JSON>" }] }`. On bad inpu
 | Tool | Input | Returns |
 |---|---|---|
 | `get_diagram` | none | `{ connectionStyle, shapes[], connections[], drawings[] }` |
-| `add_shape` | `type` (`rectangle` \| `circle` \| `diamond`), `label`, `x`, `y`, `w`, `h`, `fill`, `note`, `noteOpen` | `{ id }` |
+| `add_shape` | `type` (`rectangle` \| `circle` \| `diamond` \| `text` \| `image`), `label`, `src` (image only), `x`, `y`, `w`, `h`, `fill`, `note`, `noteOpen` | `{ id }` |
 | `connect_shapes` | `from`, `to` (required), `label`, `kind`, `fromPort`, `toPort`, `note`, `noteOpen` | `{ id }` |
 | `set_connection_style` | `style`: `elbow` \| `straight` | `{ connectionStyle }` |
 | `set_note` | `id` (required), `text`, `open` | `{ id, note, open }` |
@@ -31,9 +31,10 @@ Each tool returns `{ content: [{ type: "text", text: "<JSON>" }] }`. On bad inpu
 ## The canvas
 
 - Coordinates are canvas units. `x` grows to the right and `y` grows down. `x`, `y` is the top-left corner of a shape.
-- Default sizes: rectangle 140 × 70, circle 100 × 100, diamond 140 × 100. The minimum is 40 × 30.
+- Default sizes: rectangle 140 × 70, circle 100 × 100, diamond 140 × 100, text 200 × 90, image 240 × 160. The minimum is 40 × 30.
 - Leave about 60 units between shapes. Put a flow left to right, one column per step, for example `x = 60, 260, 460, …`.
 - Shape types have a meaning: a **rectangle** is a topic, task, or idea; a **diamond** is a decision or open question; a **circle** is an outcome, person, or end point.
+- A **text** shape is a text box for longer free text: its `label` can have several lines (`\n`), and it has no fill unless you give one. An **image** shape shows a picture: `src` must be a `data:image/png`, `data:image/jpeg`, or `data:image/gif` base64 data URL of at most 2,000,000 characters, about 1.5 MB (no web addresses). Both connect and group like other shapes. `get_diagram` lists pictures without their `src`.
 - Colors are `#RRGGBB`. Shape fills that match the app: `#FFFFFF`, `#E4EEFD`, `#FFF0E2`, `#E0F6EB`, `#FFF6D6`, `#EFE6FB`. Pen colors: `#14213D`, `#1D6CE0`, `#F57C1F`, `#18A36B`, `#D93A2B`, `#7A4FB0`.
 
 ## Connections

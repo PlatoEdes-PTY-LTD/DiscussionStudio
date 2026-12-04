@@ -1,6 +1,6 @@
 # Discussion Studio — Project Memory
 
-Last reviewed: 2026-10-24. Based on the local README files, technical documentation, file inventory, and targeted inspection of the current application code.
+Last reviewed: 2026-12-04. Based on the local README files, technical documentation, file inventory, and targeted inspection of the current application code.
 
 ## Purpose and working files
 
@@ -8,10 +8,13 @@ Discussion Studio helps people map a discussion with shapes, connections, labels
 
 - `discussion-studio.html`: current application and primary implementation file. Edit this by default.
 - `README.md`: current usage guide, JSON examples, and public API reference.
+- `howto.html`: interactive tutorial with its own small practice-canvas implementation (not shared code); keep its lessons in step with app features.
+- `index.html`: landing page (features, spotlight of new features, tutorial link).
+- `tests/`: Playwright browser tests (`npm test` in `tests/`); `media.test.js` covers text boxes and pictures.
 - `discussion-studio-technical-documentation.md`: detailed architecture, implementation guidance, known limits, and historical testing procedures.
 - `v1/`: older application variants (`discussion-studio.html` and `discussion-studio_1.html`), older documentation, icons, and `LICENSE_discussion`. These files differ from the root versions; do not assume they are synchronized or overwrite them without a task requiring it.
 
-There is no package manifest, build configuration, or automated test suite in the inspected files. Run the app by opening the root HTML file in a modern browser. No installation, server, or account is needed.
+There is no build step. Run the app by opening the root HTML file in a modern browser. No installation, server, or account is needed.
 
 ## Architecture
 
@@ -20,11 +23,13 @@ There is no package manifest, build configuration, or automated test suite in th
 - The application script begins near line 426 in the reviewed version. Search for specific application symbols with bounded output: embedded vendor scripts contain very long lines.
 - Vue Composition API: `createApp`, a template literal named `TEMPLATE`, and component `setup()`. Template references must be included in the object returned by `setup()`.
 - The drawing surface is SVG with a transformed group for pan and zoom. Notes use HTML inside SVG `foreignObject`. Drawing layers place connections behind shapes, free lines above shapes, and notes above those.
+- The header toolbar is icon-only: every button has a `title` tooltip and `aria-label`, no visible text.
 - Google Fonts is an optional network dependency; fallback fonts allow offline use. Keep script dependencies embedded.
 
 ## Features and data
 
-- Shapes: rectangle, circle/ellipse, diamond; draggable and resizable, minimum 40 × 30 canvas units. Shift preserves proportions during corner resizing.
+- Shapes: rectangle, circle/ellipse, diamond, `text` (multiline text box, `fill: 'none'` by default) and `image` (picture with a `src` data URL); draggable and resizable, minimum 40 × 30 canvas units. Shift preserves proportions during corner resizing (pictures keep them unless Shift is held).
+- Pictures: only `data:image/(png|jpeg|gif);base64` sources up to 2,000,000 characters pass `safeImageSrc`, which guards rendering, exports, the API and live-session ops. Inserts accept files up to 10 MB and 40 megapixels, scaled to 1600 px.
 - Connections: shape-to-shape links with `start` (left), `end` (right), `top` and `bottom` ports. Global `edgeStyle` is `elbow` or `point`. Elbow routing supports all 16 port combinations; point routing uses shape boundaries.
 - Notes: draggable cards attached to shapes or connections, stored on their owner with `note`, `noteOpen`, and note-offset fields.
 - Free lines: straight lines with optional arrows and freehand drawings; color, width, movement, and straight-line endpoint editing. Shift snaps straight lines to 45-degree increments.

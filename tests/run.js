@@ -37,6 +37,7 @@ server.listen(0, '127.0.0.1', async () => {
     ['copypaste.test.js', url],
     ['groups.test.js', url],
     ['contextmenu.test.js', url],
+    ['media.test.js', url],
     ['refresh.test.js', path.join(ROOT, APP)],
     ['refresh.test.js', url],
   ];

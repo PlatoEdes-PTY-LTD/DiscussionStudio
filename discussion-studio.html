@@ -142,7 +142,8 @@
   .tab-new{border:none;background:none;font-size:18px;line-height:1;color:var(--ink-soft);cursor:pointer;padding:4px 10px 6px;flex-shrink:0;}
   .tab-new:hover{color:var(--ink);}
   /* live sharing */
-  .share-btn.live{background:rgba(255,255,255,.22);}
+  .share-btn.live{background:rgba(255,255,255,.22);position:relative;}
+  .share-btn.live::after{content:'';position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:#3DDC97;box-shadow:0 0 0 1.5px rgba(255,255,255,.9);}
   .presence{display:flex;align-items:center;cursor:pointer;padding:0 2px;}
   .presence-dot{
     width:24px;height:24px;border-radius:50%;margin-left:-6px;border:2px solid var(--topbar-a);
@@ -261,7 +262,6 @@
   }
   /* narrow screens: the panel slides over the canvas instead of squeezing it */
   @media (max-width: 760px){
-    .tlabel{display:none;}                         /* icon-only toolbar */
     .tbtn{padding:8px 9px;}
     .tbtn .caret{margin-left:0;}
     .brand{padding-right:8px;}
@@ -306,11 +306,24 @@
     line-height:1.25;pointer-events:none;user-select:none;
     font-family:'IBM Plex Sans',sans-serif;
   }
+  .shape-label.text-label{display:block;text-align:left;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;font-weight:400;font-size:14px;line-height:1.4;color:var(--ink);}
+  .shape-label.text-label.on-fill{color:var(--shape-ink);}
+  .shape-label.text-label.empty{color:var(--ink-soft);font-style:italic;}
+  .text-box{stroke:var(--ink-soft);stroke-width:1;stroke-dasharray:4 3;stroke-opacity:0;}
+  .text-box.filled{stroke-opacity:.35;stroke-dasharray:none;}
+  .shape-group:hover > .text-box, .shape-group.hovered > .text-box{stroke-opacity:.6;}
+  .shape-group.selected > .text-box{stroke:#1D6CE0;stroke-width:2;stroke-opacity:1;}
+  .image-bg{fill:var(--panel);}
+  .image-frame{fill:none;stroke:var(--ink-soft);stroke-width:1;stroke-opacity:.35;}
+  .shape-group.selected > .image-frame{stroke:#1D6CE0;stroke-width:2.5;stroke-opacity:1;}
+  .image-missing{font-size:12px;fill:var(--ink-soft);text-anchor:middle;dominant-baseline:middle;font-family:'IBM Plex Sans',sans-serif;}
+  .board.drop-target{outline:3px dashed var(--accent);outline-offset:-6px;}
+  .swatch.no-fill{background:linear-gradient(135deg, transparent 45%, #D93A2B 45%, #D93A2B 55%, transparent 55%), #FFFFFF !important;}
   .conn-path{fill:none;stroke:var(--conn);stroke-width:2;}
   .conn-hit{fill:none;stroke:transparent;stroke-width:16;cursor:pointer;}
   .conn-group.selected .conn-path{stroke:var(--hl);stroke-width:2.5;}
   .conn-group.multi .conn-path{stroke:var(--hl);stroke-width:2.5;}
-  .shape-group.multi > rect, .shape-group.multi > ellipse, .shape-group.multi > polygon{stroke:var(--accent);stroke-width:3;stroke-dasharray:6 3;}
+  .shape-group.multi > rect, .shape-group.multi > ellipse, .shape-group.multi > polygon{stroke:var(--accent);stroke-width:3;stroke-dasharray:6 3;stroke-opacity:1;}
   .marquee{fill:var(--accent);fill-opacity:.08;stroke:var(--accent);stroke-width:1;stroke-dasharray:4 3;pointer-events:none;}
   .conn-label{
     font-size:11px;fill:var(--ink-soft);font-family:'IBM Plex Sans',sans-serif;
@@ -435,6 +448,9 @@
     resize:vertical;box-sizing:border-box;
   }
   .panel-note:focus{outline:none;border-color:var(--accent);}
+  .panel-text{min-height:110px;}
+  .text-dialog-area{resize:vertical;min-height:120px;line-height:1.4;font-family:inherit;}
+  .text-dialog-hint{margin:6px 0 0;font-size:12px;color:var(--ink-soft);}
   .swatches{display:flex;gap:7px;flex-wrap:wrap;}
   .swatch{
     width:26px;height:26px;border-radius:7px;cursor:pointer;
@@ -638,7 +654,31 @@ const SHAPE_DEFAULTS = {
   rectangle: { w: 140, h: 70 },
   circle: { w: 100, h: 100 },
   diamond: { w: 140, h: 100 },
+  text: { w: 200, h: 90 },
+  image: { w: 240, h: 160 },
 };
+
+// A picture is kept in the file as a data URL. Only raster image data URLs are accepted, from any
+// source (file, clipboard, JSON import, live session, API), so a picture can never load a remote
+// address or run code. Large pictures are scaled down when inserted to keep files small.
+const IMAGE_SRC = /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+\/=\s]+$/;
+const IMAGE_MAX_SIDE = 1600;      // pixels kept for an inserted picture
+const IMAGE_MAX_FILE_MB = 10;     // largest picture file accepted for insertion
+const IMAGE_MAX_PIXELS = 40e6;    // largest picture (width × height) accepted for insertion
+const IMAGE_MAX_BYTES = 2000000;  // longest data URL kept in a file (about 1.5 MB of picture)
+const IMAGE_KEEP_BYTES = 1500000; // a PNG or JPEG under this size and IMAGE_MAX_SIDE is kept as it is
+const IMAGE_FIT = { w: 320, h: 240 }; // largest size a new picture takes on the canvas
+const imageSrcChecked = new Map();   // the check runs on every render, so results are cached
+function safeImageSrc(src) {
+  if (typeof src !== 'string' || !src) return '';
+  let ok = imageSrcChecked.get(src);
+  if (ok === undefined) {
+    ok = src.length <= IMAGE_MAX_BYTES && IMAGE_SRC.test(src);
+    if (imageSrcChecked.size > 200) imageSrcChecked.clear();
+    imageSrcChecked.set(src, ok);
+  }
+  return ok ? src : '';
+}
 
 const PALETTE = ['#FFFFFF', '#E4EEFD', '#FFF0E2', '#E0F6EB', '#FFF6D6', '#EFE6FB'];
 const GROUP_PALETTE = ['#EAF1FC', '#F4F6FA', '#FFF3E6', '#E8F7EF', '#FFF8DD', '#F3ECFC'];
@@ -654,6 +694,8 @@ const ICONS = {
   rect: '<svg width="18" height="18" viewBox="0 0 22 22" fill="none"><rect x="3" y="5" width="16" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/></svg>',
   circle: '<svg width="18" height="18" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="1.8"/></svg>',
   diamond: '<svg width="18" height="18" viewBox="0 0 22 22" fill="none"><path d="M11 3 L19 11 L11 19 L3 11 Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  textbox: '<svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2.5" y="3.5" width="17" height="15" rx="2" stroke-dasharray="2.6 2.4"/><path d="M7 7.5h8M11 7.5v8"/></svg>',
+  picture: '<svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="17" height="15" rx="2"/><circle cx="8" cy="8.5" r="1.7"/><path d="M3 16l5-4.5 3.5 3 3-2.5 4.5 4"/></svg>',
   connect: '<svg width="18" height="18" viewBox="0 0 22 22" fill="none"><circle cx="5" cy="17" r="2.4" stroke="currentColor" stroke-width="1.7"/><circle cx="17" cy="5" r="2.4" stroke="currentColor" stroke-width="1.7"/><path d="M7 15 L15 7" stroke="currentColor" stroke-width="1.7"/></svg>',
   line: '<svg width="18" height="18" viewBox="0 0 22 22" fill="none"><path d="M4 18 L18 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   pencil: '<svg width="18" height="18" viewBox="0 0 22 22" fill="none"><path d="M3 15 C5 9 7 18 10 11 C12 7 14 14 19 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -677,9 +719,12 @@ const TEMPLATE = `
     <a class="brand" href="https://platoedes-pty-ltd.github.io/DiscussionStudio/index.html" aria-label="Discussion Studio home"><svg class="brand-logo" width="26" height="26" xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='#1F7A6C'/><path d='M8 8h16a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-9l-5 4v-4H8a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3z' fill='#FFFFFF'/><path d='M11.5 16.5L16 12l5 5' fill='none' stroke='#1F7A6C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/><circle cx='11.5' cy='16.5' r='2.1' fill='#1F7A6C'/><circle cx='16' cy='12' r='2.1' fill='#1F7A6C'/><circle cx='21' cy='17' r='2.1' fill='#1F7A6C'/></svg><span>Discussion Studio</span><span class="app-tagline">Visual Flow</span></a>
 
     <div class="toolgroup">
-      <button class="tbtn" @click="addShape('rectangle')" title="Add rectangle" v-html='icons.rect + "<span class=tlabel>&nbsp;Rectangle</span>"'></button>
-      <button class="tbtn" @click="addShape('circle')" title="Add circle" v-html='icons.circle + "<span class=tlabel>&nbsp;Circle</span>"'></button>
-      <button class="tbtn" @click="addShape('diamond')" title="Add diamond" v-html='icons.diamond + "<span class=tlabel>&nbsp;Diamond</span>"'></button>
+      <button class="tbtn icon-only" @click="addShape('rectangle')" title="Add rectangle" aria-label="Add rectangle" v-html="icons.rect"></button>
+      <button class="tbtn icon-only" @click="addShape('circle')" title="Add circle" aria-label="Add circle" v-html="icons.circle"></button>
+      <button class="tbtn icon-only" @click="addShape('diamond')" title="Add diamond" aria-label="Add diamond" v-html="icons.diamond"></button>
+      <button class="tbtn icon-only add-text" @click="addTextBox" title="Add text box — double-click it to write several lines" aria-label="Add text box" v-html="icons.textbox"></button>
+      <button class="tbtn icon-only add-picture" @click="triggerPicture" title="Insert picture (up to 10 MB) — you can also paste a picture or drop an image file on the canvas" aria-label="Insert picture" v-html="icons.picture"></button>
+      <input ref="pictureInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,image/svg+xml" @change="onPictureChosen" style="display:none" />
     </div>
 
     <div class="divider"></div>
@@ -688,7 +733,7 @@ const TEMPLATE = `
       <div class="connect-wrap">
         <button class="tbtn" :class="{active: mode==='connect' || connectMenuOpen}" @click="onConnectButton"
                 :title="mode==='connect' ? 'Stop connecting' : 'Choose a connection type'"
-                aria-haspopup="menu" :aria-expanded="connectMenuOpen ? 'true' : 'false'"><span style="display:flex" v-html="icons.connect"></span><span class="tlabel">Connect</span><span class="caret" aria-hidden="true">▾</span></button>
+                aria-label="Connect" aria-haspopup="menu" :aria-expanded="connectMenuOpen ? 'true' : 'false'"><span style="display:flex" v-html="icons.connect"></span><span class="caret" aria-hidden="true">▾</span></button>
         <div v-if="connectMenuOpen" class="menu-backdrop" @pointerdown="connectMenuOpen = false"></div>
         <div v-if="connectMenuOpen" class="connect-menu" role="menu">
           <button v-for="k in connKinds" :key="k.id" role="menuitem" :class="{current: connKind===k.id}" @click="startConnect(k.id)">
@@ -711,7 +756,7 @@ const TEMPLATE = `
 
     <div class="divider"></div>
 
-    <button class="tbtn" @click="openArrangeDialog" title="Auto-arrange: lay shapes out by dependency" v-html='icons.arrange + "<span class=tlabel>&nbsp;Auto-arrange</span>"'></button>
+    <button class="tbtn icon-only" @click="openArrangeDialog" title="Auto-arrange: lay shapes out by dependency" aria-label="Auto-arrange" v-html="icons.arrange"></button>
 
     <div class="divider"></div>
 
@@ -727,9 +772,9 @@ const TEMPLATE = `
         <span v-for="p in collab.peers.slice(0, 4)" :key="p.id" class="presence-dot" :style="{background: p.color}">{{ initials(p.name) }}</span>
         <span v-if="collab.peers.length > 4" class="presence-dot presence-more">+{{ collab.peers.length - 4 }}</span>
       </div>
-      <button class="tbtn share-btn" :class="{live: collab.status === 'live'}" @click="openShareDialog"
+      <button class="tbtn icon-only share-btn" :class="{live: collab.status === 'live'}" @click="openShareDialog"
               :title="collab.status === 'live' ? 'Live session — show the link and who is here' : 'Share this diagram live with a link'"
-              v-html='icons.share + "<span class=tlabel>&nbsp;" + (collab.status === "live" ? "Live" : "Share") + "</span>"'></button>
+              :aria-label="collab.status === 'live' ? 'Live session' : 'Share'" v-html="icons.share"></button>
       <button class="tbtn icon-only" v-if="hasObjects" @click="panelVisible = !panelVisible"
               :class="{active: !panelVisible}" :title="panelVisible ? 'Hide panel' : 'Show panel'" v-html="icons.panel"></button>
       <button class="tbtn icon-only" @click="toggleTheme" :aria-pressed="theme==='dark' ? 'true' : 'false'"
@@ -759,9 +804,10 @@ const TEMPLATE = `
 
   <div class="workspace">
     <main class="canvas-wrap">
-      <svg class="board" ref="svgEl" :class="{'mode-connect': mode==='connect', 'mode-reconnect': endDrag.active && endDrag.moved, 'mode-draw': mode==='line' || mode==='draw'}"
+      <svg class="board" ref="svgEl" :class="{'mode-connect': mode==='connect', 'mode-reconnect': endDrag.active && endDrag.moved, 'mode-draw': mode==='line' || mode==='draw', 'drop-target': dropActive}"
            @pointerdown.capture="onSvgMouseDownCapture" @pointerdown="onSvgMouseDown" @pointermove="onMouseMove" @pointerup="onMouseUp" @pointercancel="onMouseUp" @pointerleave="onMouseUp"
-           @click="onCanvasClick" @wheel="onWheel" @contextmenu="onCanvasContextMenu">
+           @click="onCanvasClick" @wheel="onWheel" @contextmenu="onCanvasContextMenu"
+           @dragover="onCanvasDragOver" @dragleave="onCanvasDragLeave" @drop="onCanvasDrop">
         <defs>
           <pattern id="dotgrid" width="24" height="24" patternUnits="userSpaceOnUse">
             <circle cx="2" cy="2" r="1.4" fill="var(--grid-dot)" />
@@ -838,8 +884,16 @@ const TEMPLATE = `
             <polygon v-else-if="shape.type==='diamond'" :points="diamondPoints(shape)"
                   :fill="shape.fill" :stroke="shape.id===selectedShapeId ? '#1D6CE0' : shape.stroke"
                   :stroke-width="shape.id===selectedShapeId ? 2.5 : 1.6" stroke-linejoin="round" />
-            <foreignObject v-if="shape.type!=='group'" :width="shape.w" :height="shape.h">
-              <div class="shape-label" xmlns="http://www.w3.org/1999/xhtml">{{ shape.label }}</div>
+            <template v-else-if="shape.type==='image'">
+              <rect class="image-bg" :width="shape.w" :height="shape.h" />
+              <image v-if="safeImageSrc(shape.src)" :href="safeImageSrc(shape.src)" :width="shape.w" :height="shape.h" preserveAspectRatio="none" />
+              <text v-else class="image-missing" :x="shape.w/2" :y="shape.h/2">Picture missing</text>
+              <rect class="image-frame" :width="shape.w" :height="shape.h" />
+            </template>
+            <rect v-else-if="shape.type==='text'" class="text-box" :class="{filled: hasFill(shape)}" :width="shape.w" :height="shape.h" rx="4" ry="4"
+                  :fill="hasFill(shape) ? shape.fill : 'transparent'" />
+            <foreignObject v-if="shape.type!=='group' && shape.type!=='image'" :width="shape.w" :height="shape.h">
+              <div class="shape-label" :class="{'text-label': shape.type==='text', 'on-fill': shape.type==='text' && hasFill(shape), empty: shape.type==='text' && !shape.label}" xmlns="http://www.w3.org/1999/xhtml">{{ shape.type==='text' && !shape.label ? 'Double-click to type' : shape.label }}</div>
             </foreignObject>
 
             <template v-if="shape.id===selectedShapeId && mode==='select'">
@@ -1047,14 +1101,23 @@ const TEMPLATE = `
       </template>
 
       <template v-else-if="selectedShape">
-        <h3>Shape</h3>
-        <div class="field">
-          <label>Label</label>
+        <h3>{{ selectedShape.type==='text' ? 'Text box' : selectedShape.type==='image' ? 'Picture' : 'Shape' }}</h3>
+        <div class="field" v-if="selectedShape.type==='text'">
+          <label>Text</label>
+          <textarea class="panel-note panel-text" v-model="selectedShape.label" placeholder="Type here…"></textarea>
+        </div>
+        <div class="field" v-else>
+          <label>{{ selectedShape.type==='image' ? 'Name' : 'Label' }}</label>
           <input type="text" v-model="selectedShape.label" />
         </div>
-        <div class="field">
+        <div class="field" v-if="selectedShape.type==='image'">
+          <button class="panel-btn replace-picture" @click="triggerPicture(selectedShape.id)">Replace picture…</button>
+        </div>
+        <div class="field" v-else>
           <label>Fill color</label>
           <div class="swatches">
+            <div v-if="selectedShape.type==='text'" class="swatch no-fill" :class="{selected: !hasFill(selectedShape)}"
+                 title="No fill" @click="selectedShape.fill = 'none'"></div>
             <div v-for="c in palette" :key="c" class="swatch" :class="{selected: selectedShape.fill===c}"
                  :style="{background:c}" @click="selectedShape.fill = c"></div>
           </div>
@@ -1077,7 +1140,7 @@ const TEMPLATE = `
         <div class="group-actions">
           <button class="panel-btn" @click="groupSelected()" title="Put this shape in a new group (Ctrl/Cmd+G)">Group</button>
         </div>
-        <button class="delete-btn" @click="removeShape(selectedShape.id)">Delete shape</button>
+        <button class="delete-btn" @click="removeShape(selectedShape.id)">Delete {{ selectedShape.type==='text' ? 'text box' : selectedShape.type==='image' ? 'picture' : 'shape' }}</button>
       </template>
 
       <template v-else-if="selectedConn">
@@ -1267,11 +1330,20 @@ DiagramAPI.getConnectionRoute(id)
 // delete_items (always asks the user)
 DiagramAPI.registerWebMCP()  // retry
 DiagramAPI.tools             // definitions</code>
-        Shape types: <code style="display:inline;padding:2px 5px;margin:0;">'rectangle' | 'circle' | 'diamond'</code>
+        Shape types: <code style="display:inline;padding:2px 5px;margin:0;">'rectangle' | 'circle' | 'diamond' | 'text' | 'image'</code>
+        <code>DiagramAPI.addShape('text', {
+  label: 'Line one\\nLine two', x: 40, y: 200
+})
+DiagramAPI.addShape('image', {
+  src: 'data:image/png;base64,...', x: 300, y: 200
+})
+// text: a multiline text box, no fill by default
+// image: a picture (PNG, JPEG or GIF data URL).
+// Both connect, group and resize like shapes.</code>
         Every connection has a <code style="display:inline;padding:2px 5px;margin:0;">fromPort</code>/<code style="display:inline;padding:2px 5px;margin:0;">toPort</code> — a shape's left side is 'start', right side is 'end', and the other two are 'top' and 'bottom'. The first letters give the link type: ES is End to Start, SB is Start to Bottom. Any combination is valid (start→start and end→end loop around the side they share). In elbow mode this routes as an orthogonal connector; in point-to-point mode ports are ignored and a straight line is drawn between the shapes' centers, clipped to each boundary. Set ports via a shape's four port handles, the connection's properties panel, or the API.
         Every shape and connection also has a plain-text <code style="display:inline;padding:2px 5px;margin:0;">note</code> field. Click its note icon to pin a draggable note card to it (a dotted line ties it to its owner) — multiple notes can stay open at once.
         PowerPoint export renders shapes as native autoshapes and connections as PowerPoint lines in whichever style (elbow or point-to-point) is currently active, scaled to fit one slide. Notes aren't included, since they're canvas annotations rather than part of the diagram.
-        To resize a shape, select it and drag a square handle. Hold Shift on a corner to keep the proportions. You can also type a width and height in the properties panel.
+        To resize a shape, select it and drag a square handle. Hold Shift on a corner to keep the proportions (a picture keeps them unless you hold Shift). You can also type a width and height in the properties panel.
         The Line and Draw tools sit in the toolbar. Line: drag from one point to another (hold Shift for 0°, 45°, 90°). Draw: drag to draw freehand. A tool stays on until you press Escape or click it again. Click a line to select it, drag it to move it, and drag the round handles of a straight line to change its ends.
         Double-click a shape or connector to rename its <code style="display:inline;padding:2px 5px;margin:0;">label</code> in a small popup dialog. It can also be edited directly in the properties panel.
       </div>
@@ -1362,8 +1434,13 @@ DiagramAPI.tools             // definitions</code>
 
   <div v-if="textDialogTarget" class="modal-overlay" @pointerdown.self="closeTextDialog">
     <div class="modal-box">
-      <h3>{{ textDialogTarget.type ? 'Edit shape label' : 'Edit connection label' }}</h3>
-      <input type="text" class="text-dialog-input" v-model="textDialogValue"
+      <h3>{{ textDialogTarget.type === 'text' ? 'Edit text' : textDialogTarget.type === 'image' ? 'Edit picture name' : textDialogTarget.type ? 'Edit shape label' : 'Edit connection label' }}</h3>
+      <template v-if="textDialogTarget.type === 'text'">
+        <textarea class="text-dialog-input text-dialog-area" v-model="textDialogValue" rows="6"
+                  placeholder="Type here…" @keydown="onTextDialogKeydown" @vue:mounted="onTextDialogInputMounted"></textarea>
+        <p class="text-dialog-hint">Enter starts a new line · {{ isMac ? '⌘' : 'Ctrl' }}+Enter saves</p>
+      </template>
+      <input v-else type="text" class="text-dialog-input" v-model="textDialogValue"
              placeholder="Label" @keydown="onTextDialogKeydown" @vue:mounted="onTextDialogInputMounted" />
       <div class="modal-actions">
         <button class="tbtn-secondary" @click="closeTextDialog">Cancel</button>
@@ -1561,7 +1638,8 @@ const app = createApp({
     }
 
     function defaultLabel(type) {
-      const names = { rectangle: 'Task', circle: 'Node', diamond: 'Decision' };
+      if (type === 'text') return '';
+      const names = { rectangle: 'Task', circle: 'Node', diamond: 'Decision', image: 'Picture' };
       const n = shapes.filter(s => s.type === type).length + 1;
       return (names[type] || 'Shape') + ' ' + n;
     }
@@ -1574,18 +1652,155 @@ const app = createApp({
       const baseX = opts.x !== undefined ? opts.x : (80 + (count % 6) * 40);
       const baseY = opts.y !== undefined ? opts.y : (80 + (count % 6) * 30);
       const label = opts.label !== undefined ? opts.label : defaultLabel(type);
-      shapes.push({
+      const shape = {
         id, type,
         x: baseX, y: baseY,
         w: opts.w || d.w, h: opts.h || d.h,
         label,
-        fill: opts.fill || '#FFFFFF',
+        fill: opts.fill || (type === 'text' ? 'none' : '#FFFFFF'),
         stroke: opts.stroke || '#14213D',
         note: opts.note || '',
         noteOpen: false, noteOffsetX: null, noteOffsetY: null, noteW: null, noteH: null,
-      });
+      };
+      if (type === 'image') shape.src = safeImageSrc(opts.src);
+      shapes.push(shape);
       selectShape(id);
       return id;
+    }
+
+    // Toolbar: a new text box in the middle of the view, with its editor open.
+    function addTextBox() {
+      const d = SHAPE_DEFAULTS.text, c = viewCenter();
+      const id = addShape('text', { x: Math.round(c.x - d.w / 2), y: Math.round(c.y - d.h / 2) });
+      openTextDialog(shapeById(id));
+      return id;
+    }
+
+    // A text box has no fill unless one is chosen ('none', empty or missing means no fill).
+    function hasFill(shape) { return !!shape.fill && shape.fill !== 'none' && shape.fill !== 'transparent'; }
+
+    // ---- pictures: insert from a file, the clipboard or a drop; a picture is a shape ----
+    const pictureInput = ref(null);
+    let pictureReplaceId = null;
+    function triggerPicture(replaceId) {
+      pictureReplaceId = typeof replaceId === 'string' ? replaceId : null;
+      if (pictureInput.value) pictureInput.value.click();
+    }
+    function onPictureChosen(evt) {
+      const file = (evt.target.files || [])[0];
+      evt.target.value = '';
+      if (file) insertPictureFile(file, { replaceId: pictureReplaceId });
+      pictureReplaceId = null;
+    }
+    function readAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || ''));
+        r.onerror = () => reject(r.error || new Error('read failed'));
+        r.readAsDataURL(file);
+      });
+    }
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('The file is not a picture this browser can show.'));
+        img.src = src;
+      });
+    }
+    // Turns any picture the browser can show into a PNG or JPEG data URL no larger than
+    // IMAGE_MAX_SIDE. PNG and JPEG files that are already small enough are kept as they are.
+    async function pictureData(file) {
+      const raw = await readAsDataURL(file);
+      const img = await loadImage(raw);
+      const nw = img.naturalWidth || img.width || 300, nh = img.naturalHeight || img.height || 200;
+      if (nw * nh > IMAGE_MAX_PIXELS) throw new Error('the picture is ' + nw + ' × ' + nh + ' pixels; the limit is ' + Math.round(IMAGE_MAX_PIXELS / 1e6) + ' megapixels.');
+      const k = Math.min(1, IMAGE_MAX_SIDE / Math.max(nw, nh));
+      const isJpeg = /^data:image\/jpeg;/.test(raw), isPng = /^data:image\/png;/.test(raw);
+      if (k === 1 && (isJpeg || isPng) && raw.length <= IMAGE_KEEP_BYTES && safeImageSrc(raw)) return { src: raw, w: nw, h: nh };
+      const w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      if (!ctx) throw new Error('This browser cannot prepare the picture.');
+      ctx.drawImage(img, 0, 0, w, h);
+      let src = isJpeg ? c.toDataURL('image/jpeg', 0.88) : c.toDataURL('image/png');
+      // a large photo saved as PNG: JPEG is far smaller
+      if (!isJpeg && src.length > IMAGE_KEEP_BYTES) {
+        ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+        src = c.toDataURL('image/jpeg', 0.88);
+      }
+      // still too large for the file: lower the JPEG quality step by step
+      for (let q = 0.75; src.length > IMAGE_MAX_BYTES && q >= 0.4; q -= 0.15) src = c.toDataURL('image/jpeg', q);
+      if (!safeImageSrc(src)) throw new Error('the picture is too large even after compressing it.');
+      return { src, w, h };
+    }
+    function fitPictureSize(w, h) {
+      const k = Math.min(1, IMAGE_FIT.w / w, IMAGE_FIT.h / h);
+      return { w: Math.max(MIN_SHAPE_W, Math.round(w * k)), h: Math.max(MIN_SHAPE_H, Math.round(h * k)) };
+    }
+    // Inserts a picture centred on (at.x, at.y), or in the middle of the view; with replaceId the
+    // picture of that shape is swapped and its width is kept. Returns the shape id.
+    async function insertPictureFile(file, opts) {
+      opts = opts || {};
+      if (!file || !/^image\//.test(file.type || '')) { showToast('Choose a picture file (PNG, JPEG, GIF, WebP, BMP or SVG).', true); return null; }
+      // checked before the file is read, so a huge file never fills the page's memory
+      if (file.size > IMAGE_MAX_FILE_MB * 1024 * 1024) {
+        showToast('Could not insert ' + (file.name || 'the picture') + ': the file is ' + (file.size / 1048576).toFixed(1) + ' MB; the limit is ' + IMAGE_MAX_FILE_MB + ' MB.', true);
+        return null;
+      }
+      let data;
+      try { data = await pictureData(file); }
+      catch (e) { showToast('Could not insert ' + (file.name || 'the picture') + ': ' + e.message, true); return null; }
+      const name = String(file.name || '').replace(/\.[^.]+$/, '').slice(0, 80);
+      const old = opts.replaceId ? shapeById(opts.replaceId) : null;
+      if (old && old.type === 'image') {
+        old.src = data.src;
+        old.h = Math.max(MIN_SHAPE_H, Math.round(old.w * data.h / data.w));
+        return old.id;
+      }
+      const size = fitPictureSize(data.w, data.h);
+      const at = opts.at || viewCenter();
+      return addShape('image', { src: data.src, x: Math.round(at.x - size.w / 2), y: Math.round(at.y - size.h / 2), w: size.w, h: size.h, label: name || undefined });
+    }
+    function viewCenter() {
+      const el = svgEl.value;
+      if (!el) return { x: 300, y: 200 };
+      const r = el.getBoundingClientRect();
+      return clientToWorld(r.left + r.width / 2, r.top + r.height / 2);
+    }
+    function imageFilesOf(dt) {
+      if (!dt) return [];
+      return Array.from(dt.files || []).filter(f => /^image\//.test(f.type || ''));
+    }
+    // Pasting a picture copied from another app inserts it (when nothing was copied in the canvas).
+    function onPaste(e) {
+      const t = e.target && e.target.tagName;
+      if (t === 'INPUT' || t === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
+      if (anyDialogOpen()) return;
+      const files = imageFilesOf(e.clipboardData);
+      if (!files.length) return;
+      e.preventDefault();
+      files.forEach((f, i) => insertPictureFile(f, { at: i ? { x: viewCenter().x + i * PASTE_STEP, y: viewCenter().y + i * PASTE_STEP } : undefined }));
+    }
+    const dropActive = ref(false);
+    function onCanvasDragOver(e) {
+      const types = Array.from((e.dataTransfer && e.dataTransfer.types) || []);
+      if (types.indexOf('Files') === -1) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      dropActive.value = true;
+    }
+    function onCanvasDragLeave(e) {
+      if (!e.relatedTarget || !svgEl.value || !svgEl.value.contains(e.relatedTarget)) dropActive.value = false;
+    }
+    function onCanvasDrop(e) {
+      dropActive.value = false;
+      const files = imageFilesOf(e.dataTransfer);
+      if (!files.length) return;
+      e.preventDefault();
+      const at = clientToWorld(e.clientX, e.clientY);
+      files.forEach((f, i) => insertPictureFile(f, { at: { x: at.x + i * PASTE_STEP, y: at.y + i * PASTE_STEP } }));
     }
 
     function removeShape(id) {
@@ -1976,7 +2191,8 @@ const app = createApp({
       closeTextDialog();
     }
     function onTextDialogKeydown(e) {
-      if (e.key === 'Enter') { e.preventDefault(); saveTextDialog(); }
+      const multiline = e.target && e.target.tagName === 'TEXTAREA';
+      if (e.key === 'Enter' && (!multiline || e.ctrlKey || e.metaKey)) { e.preventDefault(); saveTextDialog(); }
       if (e.key === 'Escape') { e.preventDefault(); closeTextDialog(); }
       e.stopPropagation();
     }
@@ -2521,7 +2737,9 @@ const app = createApp({
       } else if (endDrag.active) {
         if (clickState.moved) moveConnEnd(pt);
       } else if (resizing.active) {
-        applyResize(pt, evt.shiftKey);
+        // a picture keeps its proportions on a corner handle; Shift frees it (other shapes: Shift keeps them)
+        const rs = shapes.find(s => s.id === resizing.id);
+        applyResize(pt, rs && rs.type === 'image' ? !evt.shiftKey : evt.shiftKey);
       } else if (drawing.active) {
         if (drawing.kind === 'line') {
           drawing.points[1] = evt.shiftKey ? snapAngle(drawing.points[0], pt) : { x: pt.x, y: pt.y };
@@ -3555,6 +3773,19 @@ const app = createApp({
       shapes.forEach(s => {
         if (isGroup(s)) return;
         const pos = toSlide(s.x, s.y);
+        if (s.type === 'image') {
+          const src = safeImageSrc(s.src);
+          if (src) slide.addImage({ data: src.slice(5), x: pos.x, y: pos.y, w: s.w * scale, h: s.h * scale, altText: s.label || '' });
+          return;
+        }
+        if (s.type === 'text') {
+          slide.addText(s.label || '', {
+            x: pos.x, y: pos.y, w: s.w * scale, h: s.h * scale,
+            fill: hasFill(s) ? { color: s.fill.replace('#', '') } : undefined,
+            align: 'left', valign: 'top', fontFace: 'Arial', fontSize: 12, color: '14213D', wrap: true, margin: [4, 6, 4, 6],
+          });
+          return;
+        }
         slide.addText(s.label || '', {
           shape: pptx.ShapeType[PPTX_SHAPE_TYPE[s.type]] || pptx.ShapeType.rect,
           x: pos.x, y: pos.y, w: s.w * scale, h: s.h * scale,
@@ -3665,11 +3896,15 @@ const app = createApp({
       ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
     }
 
-    function exportPNG(name, handle) {
+    async function exportPNG(name, handle) {
       if (shapes.length === 0 && lines.length === 0) {
         alert('Add at least one shape or line before exporting to PNG.');
         return;
       }
+      // pictures are decoded first, so they can be drawn onto the canvas
+      const pictures = new Map();
+      await Promise.all(shapes.filter(s => s.type === 'image' && safeImageSrc(s.src)).map(s =>
+        loadImage(s.src).then(img => pictures.set(s.id, img), () => {})));
       const fileName = cleanExportName(typeof name === 'string' ? name : defaultExportBase(), 'png') + '.png';
       const routes = connections.map(c => (edgeStyle.value === 'point' ? connRoutePointToPoint(c) : connRoute(c)));
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -3767,6 +4002,25 @@ const app = createApp({
       // shapes: fill, outline, centered wrapped label
       shapes.forEach(s => {
         if (isGroup(s)) return;
+        if (s.type === 'image') {
+          const img = pictures.get(s.id);
+          if (img) ctx.drawImage(img, s.x, s.y, s.w, s.h);
+          else { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(s.x, s.y, s.w, s.h); }
+          return;
+        }
+        if (s.type === 'text') {
+          if (hasFill(s)) { ctx.fillStyle = s.fill; pngRoundRect(ctx, s.x, s.y, s.w, s.h, Math.min(4, s.w / 2, s.h / 2)); ctx.fill(); }
+          if (s.label) {
+            ctx.save();
+            ctx.beginPath(); ctx.rect(s.x, s.y, s.w, s.h); ctx.clip();
+            ctx.font = '400 14px ' + PNG_FONT;
+            ctx.fillStyle = '#14213D'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+            const lh = 14 * 1.4;
+            pngWrapLines(ctx, s.label, Math.max(20, s.w - 20)).forEach((row, n) => ctx.fillText(row, s.x + 10, s.y + 8 + n * lh + 2));
+            ctx.restore();
+          }
+          return;
+        }
         ctx.fillStyle = s.fill || '#FFFFFF';
         ctx.strokeStyle = s.stroke || '#14213D';
         ctx.lineWidth = 1.6;
@@ -4108,7 +4362,7 @@ const app = createApp({
     // ==== Agent API: validated console calls (DiagramAPI) and WebMCP tools ====
     // These calls throw an Error with a clear message on bad input, so a person at the console
     // or an LLM can correct the call. Deletes go through requestDelete, which asks the user first.
-    const SHAPE_TYPES = ['rectangle', 'circle', 'diamond'];
+    const SHAPE_TYPES = ['rectangle', 'circle', 'diamond', 'text', 'image'];
     const SKETCH_KINDS = ['rectangle', 'circle', 'diamond', 'triangle', 'arrow', 'underline'];
     const SKETCH_SIZES = {
       rectangle: { w: 160, h: 90 }, circle: { w: 110, h: 110 }, diamond: { w: 140, h: 100 },
@@ -4226,6 +4480,10 @@ const app = createApp({
       if (o.w !== undefined) o.w = Math.max(40, o.w);
       if (o.h !== undefined) o.h = Math.max(30, o.h);
       if (opts.label !== undefined) o.label = String(opts.label);
+      if (type === 'image') {
+        if (!safeImageSrc(opts.src)) throw new Error('An image needs src: a data URL of a PNG, JPEG or GIF picture ("data:image/png;base64,..."), at most ' + IMAGE_MAX_BYTES + ' characters (about 1.5 MB)');
+        o.src = opts.src;
+      }
       const fill = apiColor(opts.fill, 'fill'); if (fill) o.fill = fill;
       const stroke = apiColor(opts.stroke, 'stroke'); if (stroke) o.stroke = stroke;
       if (opts.note) o.note = String(opts.note);
@@ -4464,10 +4722,11 @@ const app = createApp({
         'Read the current Discussion Studio diagram: shapes (id, type, label, position, size, note; a shape inside a group has inGroup = the group\'s id; a group has type "group", groupId, members and connections), connections (id, from, to, label, kind, ports, note), handwritten drawings (id, bounding box, note) and the connection style. Coordinates are canvas units; x grows right, y grows down. Call this first to learn ids and free space.',
         {}, [], () => diagramSummary(), { readOnlyHint: true, untrustedContentHint: true }),
       tool('add_shape',
-        'Add a shape to the diagram canvas. Returns its id. Default sizes: rectangle 140x70, circle 100x100, diamond 140x100. Leave about 60 units between shapes so connections stay readable.',
+        'Add a shape to the diagram canvas. Returns its id. Default sizes: rectangle 140x70, circle 100x100, diamond 140x100, text 200x90, image 240x160. Leave about 60 units between shapes so connections stay readable. A "text" shape is a text box: its label can have several lines (use \\n) and it has no fill unless you give one. An "image" shape shows a picture given as a data URL in src.',
         Object.assign({
-          type: { type: 'string', enum: SHAPE_TYPES, description: 'Shape type (default rectangle). Diamond suits a decision.' },
-          label: { type: 'string', description: 'Text inside the shape' },
+          type: { type: 'string', enum: SHAPE_TYPES, description: 'Shape type (default rectangle). Diamond suits a decision; text is a multiline text box; image is a picture.' },
+          label: { type: 'string', description: 'Text inside the shape (several lines for a text box); the name of a picture' },
+          src: { type: 'string', description: 'For type image only: a data URL of a PNG, JPEG or GIF picture, "data:image/png;base64,..."' },
           x: { type: 'number', description: 'Left edge' }, y: { type: 'number', description: 'Top edge' },
           w: { type: 'number', description: 'Width, minimum 40' }, h: { type: 'number', description: 'Height, minimum 30' },
           fill: colorProp('Fill color'),
@@ -4584,6 +4843,10 @@ const app = createApp({
       }
     }
 
+    function anyDialogOpen() {
+      return !!(ctxMenu.open || shareDialog.value || deleteRequest.value || arrangeDialog.value || showClearConfirm.value
+        || closeConfirmDoc.value || exportDialog.value || textDialogTarget.value || connectMenuOpen.value);
+    }
     function onKeydown(e) {
       const tag = e.target && e.target.tagName;
       if (ctxMenu.open) {
@@ -4793,6 +5056,7 @@ const app = createApp({
         const v = op.v;
         if (!v || typeof v !== 'object' || Array.isArray(v) || v.id !== id) continue;
         if (c === 'shapes' && !['x', 'y', 'w', 'h'].every(f => isFinite(v[f]))) continue;
+        if (c === 'shapes' && 'src' in v) v.src = safeImageSrc(v.src);
         if (c === 'connections' && (typeof v.from !== 'string' || typeof v.to !== 'string')) continue;
         if (c === 'lines') { const l = cleanLines([v])[0]; if (l) out.push({ k: op.k, v: l }); continue; }
         out.push({ k: op.k, v });
@@ -5067,6 +5331,7 @@ const app = createApp({
 
     onMounted(() => {
       window.addEventListener('keydown', onKeydown);
+      window.addEventListener('paste', onPaste);
       window.addEventListener('pagehide', onPageHide);
       if (systemDark && systemDark.addEventListener) systemDark.addEventListener('change', onSystemTheme);
       document.addEventListener('scroll', keepFrameInPlace, true);
@@ -5141,6 +5406,7 @@ const app = createApp({
     onBeforeUnmount(() => {
       document.removeEventListener('scroll', keepFrameInPlace, true);
       window.removeEventListener('keydown', onKeydown);
+      window.removeEventListener('paste', onPaste);
       window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       clearInterval(sessionTimer);
@@ -5172,6 +5438,7 @@ const app = createApp({
       toggleNote, onNoteKeydown, onNoteTextareaMounted, onNoteBoxMouseDown, onNoteResizeDown, noteAnchor, notePos, noteW, noteH, NOTE_W, NOTE_H,
       ctxMenu, ctxMenuEl, ctxMenuItems, onCanvasContextMenu, closeContextMenu, runContextAction, onContextMenuKeydown,
       groupFrames, shapeLayer, GROUP_HEAD, groupPalette: GROUP_PALETTE, groupSelected, ungroupSelected, ungroupShape, setGroupId, gidError, parentGroupOf,
+      hasFill, safeImageSrc, addTextBox, pictureInput, triggerPicture, onPictureChosen, dropActive, onCanvasDragOver, onCanvasDragLeave, onCanvasDrop, isMac: IS_MAC,
     };
   }
 });
